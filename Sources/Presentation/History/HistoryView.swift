@@ -51,10 +51,11 @@ struct HistoryView: View {
                     ContentUnavailableView {
                         Label("아직 기록이 없어요", systemImage: "clock.arrow.circlepath")
                     } description: {
-                        Text("목록에서 식품을 밀어 다 먹음·버림으로 정리하면 여기에 남아요.")
+                        Text("냉장고에서 식품을 길게 눌러 다 먹음·버림으로 정리하면 여기에 남아요.")
                     }
                 }
             }
+            .storageErrorAlert()
             .navigationTitle("기록")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

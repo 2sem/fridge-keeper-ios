@@ -9,23 +9,24 @@ final class FoodRecord {
     var name = ""
     var categoryRaw = FoodCategory.other.rawValue
     var locationRaw = StorageLocation.fridge.rawValue
-    var expiryDate = Date()
+    /// 소비기한은 시각 없이 날짜(`yyyy-MM-dd`)로만 저장해요. 시간대가 바뀌어도 날짜가 밀리지 않아요.
+    var expiryDay = ""
     var quantity = 1
     var memo = ""
     var addedAt = Date()
     var stateRaw = FoodItem.State.stored.rawValue
     var closedAt: Date?
 
-    init(_ item: FoodItem) {
-        update(from: item)
+    init(_ item: FoodItem, calendar: Calendar) {
+        update(from: item, calendar: calendar)
     }
 
-    func update(from item: FoodItem) {
+    func update(from item: FoodItem, calendar: Calendar) {
         id = item.id
         name = item.name
         categoryRaw = item.category.rawValue
         locationRaw = item.location.rawValue
-        expiryDate = item.expiryDate
+        expiryDay = CalendarDay.string(from: item.expiryDate, calendar: calendar)
         quantity = item.quantity
         memo = item.memo
         addedAt = item.addedAt
@@ -33,18 +34,32 @@ final class FoodRecord {
         closedAt = item.closedAt
     }
 
-    var item: FoodItem {
+    func item(calendar: Calendar) -> FoodItem {
         FoodItem(
             id: id,
             name: name,
             category: FoodCategory(rawValue: categoryRaw) ?? .other,
             location: StorageLocation(rawValue: locationRaw) ?? .fridge,
-            expiryDate: expiryDate,
+            expiryDate: CalendarDay.date(from: expiryDay, calendar: calendar) ?? calendar.startOfDay(for: addedAt),
             quantity: quantity,
             memo: memo,
             addedAt: addedAt,
             state: FoodItem.State(rawValue: stateRaw) ?? .stored,
             closedAt: closedAt
         )
+    }
+}
+
+/// 날짜만 담는 문자열과 그 날 0시(지금 시간대) 사이 변환.
+enum CalendarDay {
+    static func string(from date: Date, calendar: Calendar) -> String {
+        let day = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 1, day.month ?? 1, day.day ?? 1)
+    }
+
+    static func date(from string: String, calendar: Calendar) -> Date? {
+        let parts = string.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }

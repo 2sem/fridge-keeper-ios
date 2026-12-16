@@ -10,11 +10,15 @@ struct FridgeKeeperApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
+            if let model {
+                RootView()
+                    .environment(model)
+            } else {
+                StorageUnavailableView()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.refresh() }
+            if phase == .active { model?.refresh() }
         }
     }
 }

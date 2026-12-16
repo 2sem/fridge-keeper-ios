@@ -22,6 +22,7 @@ public struct RootView: View {
             showsSettings: $showsSettings
         )
         .safeAreaInset(edge: .bottom) { bottomBar }
+        .storageErrorAlert(isActive: editing == nil && !showsHistory && !showsSettings)
         .sheet(item: $editing) { target in
             FoodEditorView(target: target)
         }

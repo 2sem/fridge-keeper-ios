@@ -5,6 +5,8 @@ struct FoodEditorView: View {
     @Environment(AppViewModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var draft: FoodItem
+    /// 다 먹음·버림은 고치기 전 원본으로 처리해요.
+    private let original: FoodItem
     @State private var appliedPreset: String?
     @State private var confirmsDelete = false
     @FocusState private var nameFocused: Bool
@@ -12,6 +14,7 @@ struct FoodEditorView: View {
 
     init(target: EditorTarget) {
         _draft = State(initialValue: target.item)
+        original = target.item
         isNew = target.isNew
     }
 
@@ -69,9 +72,9 @@ struct FoodEditorView: View {
                 Section {
                     DatePicker("소비기한", selection: $draft.expiryDate, displayedComponents: .date)
                     HStack {
-                        ForEach([3, 7, 14, 30], id: \.self) { days in
-                            Button { setExpiry(daysFromToday: days) } label: {
-                                Text(verbatim: days == 30 ? "+1달" : days == 14 ? "+2주" : days == 7 ? "+1주" : "+\(days)일")
+                        ForEach(QuickExpiry.all, id: \.label) { quick in
+                            Button { setExpiry(quick) } label: {
+                                Text(verbatim: quick.label)
                                     .font(.footnote)
                                     .frame(maxWidth: .infinity)
                             }
@@ -98,10 +101,10 @@ struct FoodEditorView: View {
 
                 if !isNew {
                     Section {
-                        Button { finish { model.consume(draft) } } label: {
+                        Button { finish { model.consume(original) } } label: {
                             Label("다 먹었어요", systemImage: "checkmark.circle")
                         }
-                        Button { finish { model.discard(draft) } } label: {
+                        Button { finish { model.discard(original) } } label: {
                             Label("버렸어요", systemImage: "trash")
                         }
                         .tint(.orange)
@@ -124,10 +127,11 @@ struct FoodEditorView: View {
                 }
             }
             .confirmationDialog("이 식품을 삭제할까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-                Button("삭제", role: .destructive) { finish { model.delete(draft) } }
+                Button("삭제", role: .destructive) { finish { model.delete(original) } }
             } message: {
                 Text("다 먹음·버림 기록에도 남지 않아요.")
             }
+            .storageErrorAlert()
             .onAppear { if isNew { nameFocused = true } }
         }
     }
@@ -142,13 +146,27 @@ struct FoodEditorView: View {
         appliedPreset = draft.name
     }
 
-    private func setExpiry(daysFromToday days: Int) {
+    private func setExpiry(_ quick: QuickExpiry) {
         let today = Calendar.current.startOfDay(for: model.now)
-        draft.expiryDate = Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
+        draft.expiryDate = Calendar.current.date(byAdding: quick.component, value: quick.value, to: today) ?? today
     }
 
-    private func finish(_ action: () -> Void) {
-        action()
-        dismiss()
+    /// 저장에 성공했을 때만 닫아요. 실패하면 알림을 띄우고 입력한 내용을 남겨 둬요.
+    private func finish(_ action: () -> Bool) {
+        if action() { dismiss() }
     }
+}
+
+/// 소비기한 빠른 입력. 한 달은 30일이 아니라 달력 기준(1월 31일 → 2월 28일).
+private struct QuickExpiry {
+    let label: String
+    let component: Calendar.Component
+    let value: Int
+
+    static let all = [
+        QuickExpiry(label: "+3일", component: .day, value: 3),
+        QuickExpiry(label: "+1주", component: .day, value: 7),
+        QuickExpiry(label: "+2주", component: .day, value: 14),
+        QuickExpiry(label: "+1달", component: .month, value: 1),
+    ]
 }

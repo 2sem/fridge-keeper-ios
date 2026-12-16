@@ -11,32 +11,33 @@ public struct FridgeUseCases {
         self.now = now
     }
 
-    public func items() -> [FoodItem] {
-        (try? repository.all()) ?? []
+    public func items() throws -> [FoodItem] {
+        try repository.all()
     }
 
-    public func save(_ item: FoodItem) {
+    public func save(_ item: FoodItem) throws {
         var item = item
         item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
         item.quantity = max(1, item.quantity)
-        try? repository.save(item)
+        try repository.save(item)
     }
 
-    public func delete(_ item: FoodItem) {
-        try? repository.delete(id: item.id)
+    public func delete(_ item: FoodItem) throws {
+        try repository.delete(id: item.id)
     }
 
     /// 다 먹음 또는 버림으로 정리해요.
-    public func close(_ item: FoodItem, as state: FoodItem.State) {
-        var item = item
+    /// 저장된 원본의 상태만 바꿔서, 화면에서 고치다 만 내용은 저장하지 않아요.
+    public func close(_ target: FoodItem, as state: FoodItem.State) throws {
+        var item = try repository.all().first { $0.id == target.id } ?? target
         item.state = state
         item.closedAt = state == .stored ? nil : now()
-        try? repository.save(item)
+        try repository.save(item)
     }
 
     /// 정리한 식품을 다시 냉장고로.
-    public func restore(_ item: FoodItem) {
-        close(item, as: .stored)
+    public func restore(_ item: FoodItem) throws {
+        try close(item, as: .stored)
     }
 }
 

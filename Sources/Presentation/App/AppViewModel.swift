@@ -18,6 +18,8 @@ public final class AppViewModel {
     }
     /// 알림 권한이 거부돼서 켜지 못했을 때.
     public private(set) var remindersDenied = false
+    /// 저장소를 읽거나 쓰지 못했을 때 보여줄 문구.
+    public var errorMessage: String?
 
     private let fridge: FridgeUseCases
     private let settingsRepository: ReminderSettingsRepository
@@ -41,7 +43,7 @@ public final class AppViewModel {
         self.clock = now
         self.now = now()
         self.settings = settingsRepository.load()
-        self.items = fridge.items()
+        reload()
     }
 
     // MARK: - 목록
@@ -82,41 +84,64 @@ public final class AppViewModel {
         return FoodItem(name: "", expiryDate: Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today, addedAt: now)
     }
 
-    public func save(_ item: FoodItem) {
-        fridge.save(item)
-        changed()
-        askForRemindersOnce()
+    // 성공하면 `true`. 실패하면 `errorMessage`를 채우고 화면은 그대로 둬요.
+
+    @discardableResult
+    public func save(_ item: FoodItem) -> Bool {
+        let saved = perform { try fridge.save(item) }
+        if saved { askForRemindersOnce() }
+        return saved
     }
 
-    public func delete(_ item: FoodItem) {
-        fridge.delete(item)
-        changed()
+    @discardableResult
+    public func delete(_ item: FoodItem) -> Bool {
+        perform { try fridge.delete(item) }
     }
 
-    public func consume(_ item: FoodItem) {
-        fridge.close(item, as: .consumed)
-        changed()
+    @discardableResult
+    public func consume(_ item: FoodItem) -> Bool {
+        perform { try fridge.close(item, as: .consumed) }
     }
 
-    public func discard(_ item: FoodItem) {
-        fridge.close(item, as: .discarded)
-        changed()
+    @discardableResult
+    public func discard(_ item: FoodItem) -> Bool {
+        perform { try fridge.close(item, as: .discarded) }
     }
 
-    public func restore(_ item: FoodItem) {
-        fridge.restore(item)
-        changed()
+    @discardableResult
+    public func restore(_ item: FoodItem) -> Bool {
+        perform { try fridge.restore(item) }
     }
 
-    /// 앱이 다시 열렸을 때: 날짜가 바뀌었을 수 있어요.
+    /// 앱이 다시 열렸을 때: 날짜나 시간대가 바뀌었을 수 있어요.
     public func refresh() {
         now = clock()
         changed()
     }
 
+    private func perform(_ write: () throws -> Void) -> Bool {
+        do {
+            try write()
+        } catch {
+            errorMessage = "저장하지 못했어요. 기기 저장 공간을 확인하고 다시 시도해 주세요."
+            changed()
+            return false
+        }
+        changed()
+        return true
+    }
+
     private func changed() {
-        items = fridge.items()
+        reload()
         rescheduleReminders()
+    }
+
+    private func reload() {
+        do {
+            items = try fridge.items()
+        } catch {
+            errorMessage = "식품 목록을 불러오지 못했어요. 앱을 다시 열어 주세요."
+        }
     }
 
     // MARK: - 알림
@@ -124,6 +149,8 @@ public final class AppViewModel {
     public var canSchedule: Bool { reminderScheduler != nil }
 
     public func setRemindersEnabled(_ enabled: Bool) async {
+        // 설정에서 직접 고른 뒤에는 첫 식품을 넣을 때 다시 묻지 않아요.
+        defaults.set(true, forKey: Self.askedRemindersKey)
         guard enabled else {
             settings.isEnabled = false
             return
