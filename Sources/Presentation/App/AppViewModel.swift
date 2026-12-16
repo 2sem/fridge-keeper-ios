@@ -48,8 +48,12 @@ public final class AppViewModel {
 
     public var storedItems: [FoodItem] { items.filter(\.isStored) }
 
-    public func sections(location: StorageLocation?, query: String) -> [FridgeSection] {
-        FridgeSections.make(items: items, location: location, query: query, soonDays: settings.soonDays, now: now)
+    public func shelves(location: StorageLocation?, query: String) -> [FridgeShelf] {
+        FridgeShelves.make(items: items, location: location, query: query, soonDays: settings.soonDays, now: now)
+    }
+
+    public func status(daysLeft: Int) -> ExpiryStatus {
+        Expiry.status(daysLeft: daysLeft, soonDays: settings.soonDays)
     }
 
     public func daysLeft(_ item: FoodItem) -> Int {

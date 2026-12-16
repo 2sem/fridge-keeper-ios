@@ -37,18 +37,3 @@ extension Date {
         formatted(.dateTime.month(.defaultDigits).day().weekday(.abbreviated).locale(Locale(identifier: "ko_KR")))
     }
 }
-
-/// D-3 같은 색 배지.
-struct DDayBadge: View {
-    let daysLeft: Int
-    let status: ExpiryStatus
-
-    var body: some View {
-        Text(verbatim: Expiry.dDay(daysLeft))
-            .font(.subheadline.weight(.bold).monospacedDigit())
-            .foregroundStyle(status == .fresh ? status.color : .white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(status == .fresh ? status.color.opacity(0.15) : status.color, in: Capsule())
-    }
-}
