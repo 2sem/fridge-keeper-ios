@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - name: Cache DerivedData
+        uses: actions/cache@v6
+        with:
+          path: DerivedData/Build
+          key: dd-${{ runner.os }}-${{ hashFiles('Project.swift') }}-${{ github.sha }}
+          restore-keys: |
+            dd-${{ runner.os }}-${{ hashFiles('Project.swift') }}-
+      - name: Generate project
+        run: tuist generate --no-open
+      - name: Build app
+        run: |
+          tuist xcodebuild build \
+            -workspace FridgeKeeper.xcworkspace \
+            -scheme FridgeKeeper \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Boot simulator
+        run: |
+          read -r SIM_ID SIM_OS SIM_NAME < <(python3 -c '
+          import json, subprocess, sys
+          def simctl(kind):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "available", "-j"]))[kind]
+          devices = simctl("devices")
+          runtimes = [r for r in simctl("runtimes") if r.get("platform") == "iOS"]
+          for r in sorted(runtimes, key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True):
+              for d in devices.get(r["identifier"], []):
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"], r["version"], d["name"]); sys.exit()')
+          echo "SIM_NAME=$SIM_NAME" >> "$GITHUB_ENV"
+          echo "SIM_OS=$SIM_OS" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID"
+      - name: Test
+        run: |
+          run_tests() {
+            tuist test UnitTests --no-selective-testing --device "$SIM_NAME" --os "$SIM_OS" -- \
+              -derivedDataPath DerivedData \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGNING_ALLOWED=NO
+          }
+          run_tests || { echo "::warning::Retrying tests once"; run_tests; }
