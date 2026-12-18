@@ -16,7 +16,7 @@ struct FridgeView: View {
         let shelves = model.shelves(location: isSearching ? nil : location, query: query)
         ScrollView {
             VStack(spacing: 0) {
-                FridgeDoor(showsHistory: $showsHistory, showsSettings: $showsSettings)
+                FridgeDoor(location: $location, showsHistory: $showsHistory, showsSettings: $showsSettings)
                 if isSearching {
                     Text("모든 칸에서 찾았어요")
                         .font(.subheadline.weight(.semibold))
@@ -32,7 +32,7 @@ struct FridgeView: View {
                         emptyState
                     } else {
                         ForEach(shelves) { shelf in
-                            ShelfView(shelf: shelf, theme: location.theme, editing: $editing)
+                            ShelfView(shelf: shelf, theme: location.theme, showsLocation: isSearching, editing: $editing)
                         }
                     }
                 }
@@ -42,7 +42,14 @@ struct FridgeView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(FridgeTheme.wall.ignoresSafeArea())
-        .environment(\.colorScheme, .light)
+        // 스크롤한 내용이 시계·배터리 밑으로 비치지 않게 가려요.
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 0)
+                .background(FridgeTheme.wall.opacity(0.96).ignoresSafeArea(edges: .top))
+        }
+        // 선반 그림은 칸 크기가 정해져 있어서 아주 큰 글자에서는 더 키우지 않아요.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .animation(.snappy, value: location)
     }
 
@@ -67,6 +74,7 @@ struct FridgeView: View {
 // MARK: - 문
 
 struct FridgeDoor: View {
+    @Binding var location: StorageLocation
     @Binding var showsHistory: Bool
     @Binding var showsSettings: Bool
 
@@ -80,7 +88,7 @@ struct FridgeDoor: View {
             Text("냉장고 지킴이")
                 .font(.system(.largeTitle, weight: .heavy))
                 .accessibilityAddTraits(.isHeader)
-            MagnetNotes()
+            MagnetNotes(location: $location)
                 .padding(.top, 6)
                 .padding(.trailing, 18)
         }
@@ -113,17 +121,35 @@ struct FridgeDoor: View {
     }
 }
 
-/// 문에 붙인 메모 자석 요약.
+/// 문에 붙인 메모 자석 요약. 누르면 그 식품이 있는 칸을 열어요.
 struct MagnetNotes: View {
     @Environment(AppViewModel.self) private var model
+    @Binding var location: StorageLocation
 
     var body: some View {
         HStack(spacing: 10) {
             note("보관 중", model.storedItems.count, FridgeTheme.storedMagnet, angle: -2)
-            note("곧 끝나요", model.count(.today) + model.count(.soon), FridgeTheme.soonMagnet, angle: 1.5)
-            note("지났어요", model.count(.expired), FridgeTheme.expiredMagnet, angle: -1)
+                .accessibilityElement(children: .combine)
+            jump(to: [.today, .soon]) {
+                note("곧 끝나요", model.count(.today) + model.count(.soon), FridgeTheme.soonMagnet, angle: 1.5)
+            }
+            jump(to: [.expired]) {
+                note("지났어요", model.count(.expired), FridgeTheme.expiredMagnet, angle: -1)
+            }
         }
+    }
+
+    private func jump<Content: View>(to statuses: Set<ExpiryStatus>, @ViewBuilder label: () -> Content) -> some View {
+        let target = model.location(of: statuses)
+        return Button {
+            if let target { location = target }
+        } label: {
+            label()
+        }
+        .buttonStyle(.plain)
+        .disabled(target == nil)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(target.map { "\($0.compartmentTitle)을 열어요" } ?? "")
     }
 
     private func note(_ title: String, _ count: Int, _ style: MagnetStyle, angle: Double) -> some View {
@@ -163,10 +189,12 @@ struct CompartmentTabs: View {
             ForEach(StorageLocation.allCases) { place in
                 let selected = place == location
                 let count = model.storedItems.filter { $0.location == place }.count
+                let urgent = model.hasUrgent(in: place)
                 Button { location = place } label: {
                     HStack(spacing: 4) {
                         Image(systemName: place.symbol)
                         Text(place.compartmentTitle)
+                            .fixedSize()
                         if count > 0 {
                             Text(verbatim: "\(count)")
                                 .font(.caption.weight(.bold))
@@ -174,6 +202,9 @@ struct CompartmentTabs: View {
                         }
                     }
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 4)
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .background(
@@ -188,8 +219,18 @@ struct CompartmentTabs: View {
                                 .padding(.horizontal, 14)
                         }
                     }
+                    // 다른 칸에 지났거나 오늘까지인 식품이 있으면 빨간 점으로 알려요.
+                    .overlay(alignment: .topTrailing) {
+                        if urgent {
+                            Circle()
+                                .fill(ExpiryStatus.expired.color)
+                                .frame(width: 9, height: 9)
+                                .padding(6)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(urgent ? "급한 식품 있음" : "")
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("tab.\(place.rawValue)")
             }
@@ -230,6 +271,7 @@ struct ShelfView: View {
     @Environment(AppViewModel.self) private var model
     let shelf: FridgeShelf
     let theme: CompartmentTheme
+    var showsLocation = false
     @Binding var editing: EditorTarget?
     private static let perRow = 4
 
@@ -313,7 +355,7 @@ struct ShelfView: View {
     }
 
     private func tile(_ entry: FridgeSection.Entry) -> some View {
-        FoodTile(entry: entry, status: model.status(daysLeft: entry.daysLeft)) {
+        FoodTile(entry: entry, status: model.status(daysLeft: entry.daysLeft), showsLocation: showsLocation) {
             editing = .edit(entry.item)
         }
     }
@@ -340,7 +382,17 @@ struct FoodTile: View {
     @Environment(AppViewModel.self) private var model
     let entry: FridgeSection.Entry
     let status: ExpiryStatus
+    var showsLocation = false
     let onTap: () -> Void
+
+    private var accessibilityText: String {
+        let item = entry.item
+        var parts = [item.name]
+        if item.quantity > 1 { parts.append("\(item.quantity)개") }
+        if showsLocation { parts.append(item.location.compartmentTitle) }
+        parts += [Expiry.dDay(entry.daysLeft), Expiry.phrase(entry.daysLeft)]
+        return parts.joined(separator: ", ")
+    }
 
     var body: some View {
         let item = entry.item
@@ -354,6 +406,12 @@ struct FoodTile: View {
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
+                if showsLocation {
+                    Label(item.location.compartmentTitle, systemImage: item.location.symbol)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .padding(.top, 14)
             .frame(maxWidth: .infinity)
@@ -384,7 +442,7 @@ struct FoodTile: View {
                 Label("버림", systemImage: "trash")
             }
         }
-        .accessibilityLabel(Text(verbatim: "\(item.name), \(Expiry.dDay(entry.daysLeft)), \(Expiry.phrase(entry.daysLeft))"))
+        .accessibilityLabel(Text(verbatim: accessibilityText))
         .accessibilityAction(named: "다 먹음") { model.consume(item) }
         .accessibilityAction(named: "버림") { model.discard(item) }
         .accessibilityIdentifier("food.\(item.name)")
@@ -399,6 +457,8 @@ struct PriceTag: View {
     var body: some View {
         Text(verbatim: Expiry.dDay(daysLeft))
             .font(.caption2.weight(.heavy).monospacedDigit())
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

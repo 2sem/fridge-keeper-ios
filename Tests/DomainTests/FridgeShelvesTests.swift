@@ -16,13 +16,13 @@ final class FridgeShelvesTests: XCTestCase {
         ]
     }
 
-    func testFridgeSplitsCrisperButKeepsUrgentVegetablesOnTop() {
+    func testCrisperKeepsOnlyFreshVegetables() {
         let shelves = FridgeShelves.make(items: items, location: .fridge, soonDays: 3, now: now, calendar: .seoul)
         XCTAssertEqual(shelves.map(\.kind), [.urgent, .soon, .fresh, .crisper])
         XCTAssertEqual(shelves[0].entries.map(\.item.name), ["상추", "우유"])
-        XCTAssertEqual(shelves[1].entries.map(\.item.name), ["두부"])
+        XCTAssertEqual(shelves[1].entries.map(\.item.name), ["콩나물", "두부"])
         XCTAssertEqual(shelves[2].entries.map(\.item.name), ["김치"])
-        XCTAssertEqual(shelves[3].entries.map(\.item.name), ["콩나물", "사과"])
+        XCTAssertEqual(shelves[3].entries.map(\.item.name), ["사과"])
     }
 
     func testNoCrisperOutsideFridge() {

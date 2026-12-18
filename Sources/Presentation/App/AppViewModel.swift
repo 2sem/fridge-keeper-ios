@@ -20,6 +20,8 @@ public final class AppViewModel {
     public private(set) var remindersDenied = false
     /// 저장소를 읽거나 쓰지 못했을 때 보여줄 문구.
     public var errorMessage: String?
+    /// 방금 다 먹음·버림으로 정리한 식품. 잠깐 되돌리기를 보여 줘요.
+    public private(set) var recentlyClosed: FoodItem?
 
     private let fridge: FridgeUseCases
     private let settingsRepository: ReminderSettingsRepository
@@ -71,6 +73,19 @@ public final class AppViewModel {
         storedItems.filter { self.status($0) == status }.count
     }
 
+    /// 이 칸에 지났거나 오늘까지인 식품이 있는지.
+    public func hasUrgent(in location: StorageLocation) -> Bool {
+        storedItems.contains { $0.location == location && [.expired, .today].contains(status($0)) }
+    }
+
+    /// 이 상태의 식품이 가장 급하게 들어 있는 칸.
+    public func location(of statuses: Set<ExpiryStatus>) -> StorageLocation? {
+        storedItems
+            .filter { statuses.contains(status($0)) }
+            .min { daysLeft($0) < daysLeft($1) }?
+            .location
+    }
+
     public var history: [FoodItem] {
         items.filter { !$0.isStored }.sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
     }
@@ -100,12 +115,28 @@ public final class AppViewModel {
 
     @discardableResult
     public func consume(_ item: FoodItem) -> Bool {
-        perform { try fridge.close(item, as: .consumed) }
+        close(item, as: .consumed)
     }
 
     @discardableResult
     public func discard(_ item: FoodItem) -> Bool {
-        perform { try fridge.close(item, as: .discarded) }
+        close(item, as: .discarded)
+    }
+
+    public func undoClose() {
+        guard let item = recentlyClosed else { return }
+        recentlyClosed = nil
+        restore(item)
+    }
+
+    public func dismissUndo() {
+        recentlyClosed = nil
+    }
+
+    private func close(_ item: FoodItem, as state: FoodItem.State) -> Bool {
+        let closed = perform { try fridge.close(item, as: state) }
+        if closed { recentlyClosed = items.first { $0.id == item.id } }
+        return closed
     }
 
     @discardableResult

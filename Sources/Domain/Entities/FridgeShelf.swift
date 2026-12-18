@@ -7,7 +7,7 @@ public struct FridgeShelf: Identifiable, Equatable, Sendable {
         case urgent
         case soon
         case fresh
-        /// 냉장실의 채소·과일 중 급하지 않은 것.
+        /// 냉장실의 채소·과일 중 여유 있는 것. 곧 끝나는 건 위 칸에 둬서 놓치지 않게 해요.
         case crisper
     }
 
@@ -45,9 +45,11 @@ public enum FridgeShelves {
         switch status {
         case .expired, .today:
             return .urgent
-        case .soon, .fresh:
+        case .soon:
+            return .soon
+        case .fresh:
             if location == .fridge, item.category == .vegetable || item.category == .fruit { return .crisper }
-            return status == .soon ? .soon : .fresh
+            return .fresh
         }
     }
 }

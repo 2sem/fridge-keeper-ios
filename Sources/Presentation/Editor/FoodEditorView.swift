@@ -126,7 +126,8 @@ struct FoodEditorView: View {
                         .accessibilityIdentifier("saveFood")
                 }
             }
-            .confirmationDialog("이 식품을 삭제할까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+            .alert("이 식품을 삭제할까요?", isPresented: $confirmsDelete) {
+                Button("취소", role: .cancel) {}
                 Button("삭제", role: .destructive) { finish { model.delete(original) } }
             } message: {
                 Text("다 먹음·버림 기록에도 남지 않아요.")
