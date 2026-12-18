@@ -1,0 +1,2 @@
+// Shared build settings. Put local overrides in Configs/Secrets.xcconfig (git-ignored).
+#include? "Secrets.xcconfig"
