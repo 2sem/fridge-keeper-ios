@@ -51,15 +51,22 @@ final class FoodRecord {
 }
 
 /// 날짜만 담는 문자열과 그 날 0시(지금 시간대) 사이 변환.
+/// 문자열은 늘 양력으로 써서, 기기 달력을 불기·일본력으로 바꿔도 같은 날이에요.
 enum CalendarDay {
     static func string(from date: Date, calendar: Calendar) -> String {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
+        let day = gregorian(calendar).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 1, day.month ?? 1, day.day ?? 1)
     }
 
     static func date(from string: String, calendar: Calendar) -> Date? {
         let parts = string.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        return gregorian(calendar).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    private static func gregorian(_ calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
     }
 }

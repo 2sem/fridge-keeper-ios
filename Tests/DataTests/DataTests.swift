@@ -34,6 +34,17 @@ final class SwiftDataFoodRepositoryTests: XCTestCase {
         XCTAssertEqual(components, DateComponents(year: 2027, month: 1, day: 15, hour: 0))
     }
 
+    /// 기기 달력을 불기로 바꿔도 소비기한은 같은 날이에요.
+    func testExpiryDayKeepsDateAcrossCalendars() throws {
+        var current = Calendar.seoul
+        let repository = try SwiftDataFoodRepository(inMemory: true, calendar: { current })
+        let expiry = try day(2027, 1, 15, in: .seoul)
+        try repository.save(FoodItem(name: "우유", expiryDate: expiry))
+        current = Calendar(identifier: .buddhist)
+        current.timeZone = Calendar.seoul.timeZone
+        XCTAssertEqual(try repository.all().first?.expiryDate, expiry)
+    }
+
     private func day(_ year: Int, _ month: Int, _ day: Int, in calendar: Calendar) throws -> Date {
         try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day)))
     }
