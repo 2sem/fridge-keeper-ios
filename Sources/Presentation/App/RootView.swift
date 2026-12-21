@@ -22,6 +22,13 @@ public struct RootView: View {
             showsSettings: $showsSettings
         )
         .safeAreaInset(edge: .bottom) { bottomBar }
+        // 검색 중에 자석을 눌러 칸을 옮기면 검색을 닫고 그 칸을 보여 줘요.
+        .onChange(of: location) {
+            guard searching else { return }
+            query = ""
+            searchFocused = false
+            withAnimation(.snappy) { searching = false }
+        }
         .storageErrorAlert(isActive: editing == nil && !showsHistory && !showsSettings)
         .sheet(item: $editing) { target in
             FoodEditorView(target: target)
