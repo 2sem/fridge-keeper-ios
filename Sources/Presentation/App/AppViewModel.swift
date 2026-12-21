@@ -110,7 +110,9 @@ public final class AppViewModel {
 
     @discardableResult
     public func delete(_ item: FoodItem) -> Bool {
-        perform { try fridge.delete(item) }
+        let deleted = perform { try fridge.delete(item) }
+        if deleted, recentlyClosed?.id == item.id { recentlyClosed = nil }
+        return deleted
     }
 
     @discardableResult
