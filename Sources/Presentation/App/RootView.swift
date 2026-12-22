@@ -36,8 +36,6 @@ public struct RootView: View {
         .sheet(isPresented: $showsHistory) { HistoryView() }
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .environment(\.locale, Locale(identifier: "ko_KR"))
-        // 냉장고 그림은 밝은 색이라, 시트까지 앱 전체를 밝은 모드로 맞춰요.
-        .preferredColorScheme(.light)
     }
 
     private var bottomBar: some View {
