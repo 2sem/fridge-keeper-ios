@@ -146,9 +146,12 @@ struct FoodEditorView: View {
         _ title: LocalizedStringKey, systemImage: String, tint: Color, action: @escaping () -> Bool
     ) -> some View {
         Button { finish(action) } label: {
-            Label(title, systemImage: systemImage)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                Text(title)
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
