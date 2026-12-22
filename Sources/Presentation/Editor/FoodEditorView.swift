@@ -30,6 +30,18 @@ struct FoodEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if !isNew {
+                    // 식품을 누르면 가장 많이 하는 일인 다 먹음·버림을 맨 위에 둬요.
+                    Section {
+                        HStack(spacing: 12) {
+                            closeButton("다 먹었어요", systemImage: "checkmark.circle.fill", tint: .green) { model.consume(original) }
+                            closeButton("버렸어요", systemImage: "trash.fill", tint: .orange) { model.discard(original) }
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+                }
+
                 Section {
                     TextField("예: 우유, 두부, 김치", text: $draft.name)
                         .focused($nameFocused)
@@ -101,13 +113,6 @@ struct FoodEditorView: View {
 
                 if !isNew {
                     Section {
-                        Button { finish { model.consume(original) } } label: {
-                            Label("다 먹었어요", systemImage: "checkmark.circle")
-                        }
-                        Button { finish { model.discard(original) } } label: {
-                            Label("버렸어요", systemImage: "trash")
-                        }
-                        .tint(.orange)
                         Button(role: .destructive) { confirmsDelete = true } label: {
                             Label("기록 없이 삭제", systemImage: "xmark.bin")
                         }
@@ -135,6 +140,19 @@ struct FoodEditorView: View {
             .storageErrorAlert()
             .onAppear { if isNew { nameFocused = true } }
         }
+    }
+
+    private func closeButton(
+        _ title: LocalizedStringKey, systemImage: String, tint: Color, action: @escaping () -> Bool
+    ) -> some View {
+        Button { finish(action) } label: {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(tint)
     }
 
     private func apply(_ preset: ShelfLifePreset) {
