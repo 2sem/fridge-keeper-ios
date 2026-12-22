@@ -3,8 +3,8 @@ import Foundation
 /// 냉장고 그림 화면의 한 칸. 위 칸일수록 급해요.
 public struct FridgeShelf: Identifiable, Equatable, Sendable {
     public enum Kind: Int, CaseIterable, Sendable {
-        /// 지났거나 오늘까지인 것.
-        case urgent
+        case expired
+        case today
         case soon
         case fresh
         /// 냉장실의 채소·과일 중 여유 있는 것. 곧 끝나는 건 위 칸에 둬서 놓치지 않게 해요.
@@ -43,8 +43,10 @@ public enum FridgeShelves {
 
     private static func kind(of item: FoodItem, status: ExpiryStatus, location: StorageLocation?) -> FridgeShelf.Kind {
         switch status {
-        case .expired, .today:
-            return .urgent
+        case .expired:
+            return .expired
+        case .today:
+            return .today
         case .soon:
             return .soon
         case .fresh:
