@@ -113,7 +113,7 @@ struct FridgeDoor: View {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .frame(width: 40, height: 40)
-                .background(.white, in: Circle())
+                .background(FridgeTheme.chip, in: Circle())
                 .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
         }
         .tint(.primary)
@@ -156,10 +156,10 @@ struct MagnetNotes: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.caption)
-                .foregroundStyle(.black.opacity(0.65))
+                .foregroundStyle(.primary.opacity(0.7))
             Text(verbatim: "\(count)")
                 .font(.title2.weight(.heavy).monospacedDigit())
-                .foregroundStyle(count == 0 ? Color.black.opacity(0.35) : style.ink)
+                .foregroundStyle(count == 0 ? Color.primary.opacity(0.35) : style.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
@@ -306,7 +306,7 @@ struct ShelfView: View {
             .padding(.top, 14)
             .padding(.bottom, 8)
             .background(theme.crisper, in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.9), lineWidth: 2) }
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color(light: .white.opacity(0.9), dark: .white.opacity(0.15)), lineWidth: 2) }
             .overlay(alignment: .top) {
                 Capsule()
                     .fill(FridgeShelf.Kind.crisper.color.opacity(0.3))
@@ -424,7 +424,7 @@ struct FoodTile: View {
                         .font(.caption2.weight(.bold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(.white, in: Capsule())
+                        .background(FridgeTheme.chip, in: Capsule())
                         .padding(.top, 16)
                 }
             }
