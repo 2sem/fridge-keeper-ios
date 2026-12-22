@@ -55,7 +55,7 @@ enum DemoData {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
-        // 냉장실은 급한 칸이 두 줄로 넘치고, 나머지 칸은 옆으로 넘길 만큼 넣어요.
+        // 냉장실은 지났어요·오늘까지 칸을 채우고, 나머지 칸은 옆으로 넘길 만큼 넣어요.
         return [
             FoodItem(name: "두부", category: .tofu, location: .fridge, expiryDate: day(-1), addedAt: day(-9)),
             FoodItem(name: "우유", category: .dairy, location: .fridge, expiryDate: day(0), memo: "1L", addedAt: day(-8)),

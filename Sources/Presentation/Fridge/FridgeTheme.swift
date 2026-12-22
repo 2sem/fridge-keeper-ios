@@ -95,7 +95,8 @@ extension StorageLocation {
 extension FridgeShelf.Kind {
     var title: String {
         switch self {
-        case .urgent: "빨리 먹어야 해요"
+        case .expired: "지났어요"
+        case .today: "오늘까지"
         case .soon: "곧 끝나요"
         case .fresh: "여유 있어요"
         case .crisper: "채소칸"
@@ -104,7 +105,8 @@ extension FridgeShelf.Kind {
 
     var color: Color {
         switch self {
-        case .urgent: ExpiryStatus.expired.color
+        case .expired: ExpiryStatus.expired.color
+        case .today: ExpiryStatus.today.color
         case .soon: ExpiryStatus.soon.color
         case .fresh: ExpiryStatus.fresh.color
         case .crisper: Color(red: 0.18, green: 0.55, blue: 0.40)

@@ -277,7 +277,7 @@ struct ShelfView: View {
 
     var body: some View {
         switch shelf.kind {
-        case .urgent:
+        case .expired, .today:
             // 급한 칸은 숨기지 않고 줄을 바꿔 모두 보여 줘요.
             VStack(alignment: .leading, spacing: 4) {
                 header.padding(.horizontal, 16)
