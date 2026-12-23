@@ -63,6 +63,7 @@ let project = Project(
                 "UILaunchScreen": ["UIColorName": "LaunchBackground"],
                 "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
                 "ITSAppUsesNonExemptEncryption": false,
+                "NSCameraUsageDescription": "포장지에 적힌 소비기한을 사진으로 읽어요. 사진은 기기 밖으로 보내지 않아요.",
             ]),
             sources: ["Sources/App/**"],
             resources: ["Resources/App/**"],

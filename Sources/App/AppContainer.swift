@@ -28,6 +28,7 @@ enum AppContainer {
             fridge: fridge,
             settingsRepository: settingsRepository,
             reminderScheduler: LocalNotificationReminderScheduler(),
+            textRecognizer: VisionPackageTextRecognizer(),
             defaults: defaults,
             now: clock
         )

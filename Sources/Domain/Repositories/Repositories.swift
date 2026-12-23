@@ -19,3 +19,8 @@ public protocol ReminderScheduler: Sendable {
     /// 예약된 소비기한 알림을 모두 이것으로 바꿔요(빈 배열이면 모두 취소).
     func replace(with reminders: [ExpiryReminder]) async
 }
+
+public protocol PackageTextRecognizer: Sendable {
+    /// 사진 속 글자를 줄 단위로 읽어요. 읽은 글자가 없으면 빈 배열.
+    func lines(in imageData: Data) async throws -> [String]
+}

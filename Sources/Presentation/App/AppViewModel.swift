@@ -26,6 +26,7 @@ public final class AppViewModel {
     private let fridge: FridgeUseCases
     private let settingsRepository: ReminderSettingsRepository
     private let reminderScheduler: ReminderScheduler?
+    private let textRecognizer: PackageTextRecognizer?
     private let defaults: UserDefaults
     private let clock: () -> Date
     private var reminderTask: Task<Void, Never>?
@@ -35,12 +36,14 @@ public final class AppViewModel {
         fridge: FridgeUseCases,
         settingsRepository: ReminderSettingsRepository,
         reminderScheduler: ReminderScheduler? = nil,
+        textRecognizer: PackageTextRecognizer? = nil,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = Date.init
     ) {
         self.fridge = fridge
         self.settingsRepository = settingsRepository
         self.reminderScheduler = reminderScheduler
+        self.textRecognizer = textRecognizer
         self.defaults = defaults
         self.clock = now
         self.now = now()
@@ -97,6 +100,14 @@ public final class AppViewModel {
     public func newItem() -> FoodItem {
         let today = Calendar.current.startOfDay(for: now)
         return FoodItem(name: "", expiryDate: Calendar.current.date(byAdding: .day, value: 7, to: today) ?? today, addedAt: now)
+    }
+
+    public var canReadPackage: Bool { textRecognizer != nil }
+
+    /// 포장지 사진에서 소비기한을 읽어요. 날짜를 찾지 못하면 `nil`.
+    public func readExpiryDate(from imageData: Data) async -> Date? {
+        guard let textRecognizer, let lines = try? await textRecognizer.lines(in: imageData) else { return nil }
+        return ExpiryDateReader.read(lines: lines, now: now)
     }
 
     // 성공하면 `true`. 실패하면 `errorMessage`를 채우고 화면은 그대로 둬요.
