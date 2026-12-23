@@ -1,5 +1,7 @@
 import Domain
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct FoodEditorView: View {
     @Environment(AppViewModel.self) private var model
@@ -10,6 +12,11 @@ struct FoodEditorView: View {
     @State private var appliedPreset: String?
     @State private var confirmsDelete = false
     @FocusState private var nameFocused: Bool
+    @State private var showsCamera = false
+    @State private var showsPhotoPicker = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var isReadingPackage = false
+    @State private var packageResult: PackageResult?
     private let isNew: Bool
 
     init(target: EditorTarget) {
@@ -83,6 +90,9 @@ struct FoodEditorView: View {
 
                 Section {
                     DatePicker("소비기한", selection: $draft.expiryDate, displayedComponents: .date)
+                    if model.canReadPackage {
+                        packageReader
+                    }
                     HStack {
                         ForEach(QuickExpiry.all, id: \.label) { quick in
                             Button { setExpiry(quick) } label: {
@@ -138,8 +148,61 @@ struct FoodEditorView: View {
                 Text("다 먹음·버림 기록에도 남지 않아요.")
             }
             .storageErrorAlert()
+            .photosPicker(isPresented: $showsPhotoPicker, selection: $photoItem, matching: .images)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                photoItem = nil
+                Task { await readPackage { try? await item.loadTransferable(type: Data.self) } }
+            }
+            .fullScreenCover(isPresented: $showsCamera) {
+                CameraPicker { data in Task { await readPackage { data } } }
+                    .ignoresSafeArea()
+            }
             .onAppear { if isNew { nameFocused = true } }
         }
+    }
+
+    @ViewBuilder
+    private var packageReader: some View {
+        Menu {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { showsCamera = true } label: { Label("사진 찍기", systemImage: "camera") }
+            }
+            Button { showsPhotoPicker = true } label: { Label("사진 보관함에서 고르기", systemImage: "photo.on.rectangle") }
+        } label: {
+            HStack {
+                Label(isReadingPackage ? "날짜 읽는 중…" : "포장지 사진으로 날짜 읽기", systemImage: "text.viewfinder")
+                if isReadingPackage {
+                    Spacer()
+                    ProgressView()
+                }
+            }
+        }
+        .disabled(isReadingPackage)
+        .accessibilityIdentifier("readPackageDate")
+        switch packageResult {
+        case let .found(date)?:
+            Text("사진에서 \(date, format: .dateTime.year().month().day())을 읽었어요. 포장과 같은지 확인해 주세요.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .notFound?:
+            Text("날짜를 찾지 못했어요. 날짜가 잘 보이게 가까이 찍거나 직접 골라 주세요.")
+                .font(.footnote)
+                .foregroundStyle(.orange)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func readPackage(_ load: () async -> Data?) async {
+        isReadingPackage = true
+        defer { isReadingPackage = false }
+        guard let data = await load(), let date = await model.readExpiryDate(from: data) else {
+            packageResult = .notFound
+            return
+        }
+        draft.expiryDate = date
+        packageResult = .found(date)
     }
 
     private func closeButton(
@@ -177,6 +240,11 @@ struct FoodEditorView: View {
     private func finish(_ action: () -> Bool) {
         if action() { dismiss() }
     }
+}
+
+private enum PackageResult {
+    case found(Date)
+    case notFound
 }
 
 /// 소비기한 빠른 입력. 한 달은 30일이 아니라 달력 기준(1월 31일 → 2월 28일).
